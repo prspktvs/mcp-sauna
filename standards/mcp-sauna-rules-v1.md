@@ -9,6 +9,8 @@ layout: page
 
 # mcp-sauna rules v1
 
+> **Superseded by AX Rules v1.** Since mcp-sauna 2.0.0 (2026-11-30), mcp-sauna applies [AX Rules v1](https://spektiv.io/tools/rules) ([vendored copy](ax-rules-v1.md)), the rulebook it shares with ax-lint. AX Rules v1 adds SPEC-1, SPEC-2, SPEC-3, T6, T7, T8 and E3, keeps every rule below with its ID, test and severity, and removes the A–F grade. This document stays available unchanged at its canonical URL as the historical v1 standard, as its versioning section requires. The text below is not edited.
+
 **Status:** Stable · **Version:** v1 · **Published:** 2026-11-09
 **Canonical URL:** <https://prspktvs.github.io/mcp-sauna/rules/v1/>
 

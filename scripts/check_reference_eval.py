@@ -23,8 +23,9 @@ def load(path: Path) -> dict[str, Any]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot read {path}: {exc}") from exc
-    if not isinstance(data, dict) or data.get("schema_version") != 1 or not isinstance(data.get("findings"), list):
-        raise ValueError(f"{path} is not a mcp-sauna results.json v1 report")
+    # schema_version 2 (mcp-sauna 2.x, severity summary) and 1 (mcp-sauna 1.x, grades) share the findings fields checked here.
+    if not isinstance(data, dict) or data.get("schema_version") not in {1, 2} or not isinstance(data.get("findings"), list):
+        raise ValueError(f"{path} is not a mcp-sauna results.json report (schema_version 1 or 2)")
     return data
 
 

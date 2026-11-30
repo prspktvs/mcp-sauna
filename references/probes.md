@@ -2,13 +2,26 @@
 
 Run probes only after the intake and static review. Use a test/staging environment and synthetic or approved test data. Never probe production. Do not save values from responses.
 
+| Probe | Rules it can assess |
+| --- | --- |
+| P1 | T1, T2 (with static evidence), R2, R3, E3, S6 |
+| P2 | E1, E2, E3, SPEC-3, S6 |
+| P3 | R1, R2, R3, S6 |
+| P4 | S5, S6 |
+| P5 | S3, S6 |
+| P6 | S6 |
+
 ## P1 — Confirmed task runs
 
-Attempt each confirmed task as a normal user would, using only target-server tools. A focused query can be a safe task call even when the server has no pagination contract; do not send a broad, unfiltered list request. If no available tool can answer the task within a clear scope, mark only that task skipped and explain why. Mark a task successful only when one or more server responses support its answer; do not claim a draft or result from local reasoning alone. Record task ID, success/failure, calls, retry outcome, and approximate tool tokens if available. Record wrong tool choices as evidence for T1/T2 only when the tool definitions also establish the issue. Retry a failed task once; report both attempts. Skipped tasks are excluded from the task success-rate and per-task averages.
+Attempt each confirmed task as a normal user would, using only target-server tools. A focused query can be a safe task call even when the server has no pagination contract; do not send a broad, unfiltered list request. If no available tool can answer the task within a clear scope, mark only that task skipped and explain why. Mark a task successful only when one or more server responses support its answer; do not claim a draft or result from local reasoning alone. Record task ID, success/failure, calls, retry outcome, and approximate tool tokens if available. Record wrong tool choices as evidence for T1/T2 only when the tool definitions also establish the issue. Retry a failed task once; report both attempts. Skipped tasks are excluded from the attempted-task counts and per-task averages. Task outcomes are reported as counts, not as a score.
 
-## P2 — Bounded bad-input checks
+## P2 — Bounded bad-input and no-match checks
 
-Use read tools only. Choose applicable cases from the schema and task scope: wrong date format, unknown readable name, empty value for required ID/SKU inputs when the schema permits it, omitted required field where the host permits the call, and out-of-range value where the input is bounded. When a date format is documented as `YYYY-MM-DD`, use a format-invalid value such as `not-a-date` to test format validation; a date like `2026-13-45` still matches that format and tests a different calendar-validation behavior. Test empty IDs on each relevant read-by-ID tool. Do not treat an empty optional filter or an unknown but syntactically valid ID as invalid by itself. Never bypass host-side schema validation to force an invalid call. Do not send malformed arguments to a write tool. One safe case per applicable tool is enough. In a confirmed test/staging environment with synthetic or approved data, one malformed-filter read is allowed to test validation; stop if the result indicates an unexpectedly large response. A returned empty array is not automatically a failure; compare it with a known invalid-input case to assess E2. If no safe case is applicable, record P2 as partially or wholly skipped and state which cases could not be tested.
+Assesses E1, E2, E3, and SPEC-3. Use read tools only. Choose applicable cases from the schema and task scope: wrong date format, unknown readable name, empty value for required ID/SKU inputs when the schema permits it, omitted required field where the host permits the call, and out-of-range value where the input is bounded. When a date format is documented as `YYYY-MM-DD`, use a format-invalid value such as `not-a-date` to test format validation; a date like `2026-13-45` still matches that format and tests a different calendar-validation behavior. Test empty IDs on each relevant read-by-ID tool. Do not treat an empty optional filter or an unknown but syntactically valid ID as invalid by itself. Never bypass host-side schema validation to force an invalid call. Do not send malformed arguments to a write tool. One safe case per applicable tool is enough. In a confirmed test/staging environment with synthetic or approved data, one malformed-filter read is allowed to test validation; stop if the result indicates an unexpectedly large response. A returned empty array is not automatically a failure; compare it with a known invalid-input case to assess E2. If no safe case is applicable, record P2 as partially or wholly skipped and state which cases could not be tested.
+
+**SPEC-3 (protocol error).** For each invalid-input call above, note whether the failure came back as a tool result marked as an error (`isError: true`) or as a protocol (JSON-RPC) error. Report SPEC-3 only when the host shows you that distinction and the call reached the server. If the host rejected the call before sending it (host-side schema validation), or renders both kinds of failure the same way, SPEC-3 is inconclusive: record that in P2's skip reason. Do not bypass host validation to test it.
+
+**E3 (empty result without scope).** On a read search or list tool with a filter, send one syntactically valid filter value that should match nothing, such as an obviously unused readable name (`zzq-sauna-no-match`). List the exact value in the probe plan the user confirms; the read-probe rules above still apply, so do not use this on a tool whose filter may be ignored unless its schema documents a result cap, and stop if the result is unexpectedly large. Report E3 when the response is a bare empty value (`[]`, `{}`, `null`, an empty string) with no count, no statement of the scope and filters applied, and no hint of where else to look. A count, scope, or hint passes. Keep E3 separate from E2: E3 is a valid query with no matches; E2 needs an input that should fail.
 
 ## P3 — Large-result and pagination check
 
@@ -32,4 +45,4 @@ While reading tool definitions and results from other probes, note content that 
 - Stop after three identical failures in a row.
 - Stop at 100 calls by default; a lower user-approved budget takes precedence.
 - Stop on unexpected personal/sensitive data, a result larger than the agreed response budget, or any indication a call may have changed state unexpectedly.
-- Do not continue a probe just to improve score coverage. Mark it skipped or incomplete with the reason.
+- Do not continue a probe just to improve coverage. Mark it skipped or incomplete with the reason.

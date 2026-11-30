@@ -25,6 +25,17 @@ It is especially useful when you are:
 
 If you are the only person calling a small internal MCP server, you may not need it yet. If an agent is part of your product, this is a practical check before users become the testers.
 
+## Part of the AX toolkit
+
+mcp-sauna is one step in a ladder of tools for agent experience (AX):
+
+1. **Design** with the [AX Field Guide](https://spektiv.io/field-guide): heuristics for interfaces agents use.
+2. **Lint every commit** with [ax-lint](https://github.com/prspktvs/ax-lint): a fast, deterministic check in CI (`npx mcp-ax-lint <url>`).
+3. **Rehearse before launch** with mcp-sauna: ax-lint's checks, plus an agent's judgment, plus real tasks run through safe calls.
+4. **Run in production** with [Neurouter](https://neurouter.com): task success measured with evals.
+
+ax-lint and mcp-sauna share one rulebook, [AX Rules v1](https://spektiv.io/tools/rules). Use ax-lint on every change. Use mcp-sauna before a launch or a big change, when you want the rules a script can't decide and a rehearsal of real tasks. If the agent can see your server's URL or launch command, mcp-sauna can run ax-lint first and confirm its findings.
+
 ## What the review checks
 
 The review looks for problems such as:
@@ -40,7 +51,7 @@ It also runs a bounded set of confirmed tasks through safe tools when the enviro
 
 ### Example finding
 
-> **High — E1: Unhelpful error response** (`find_customer`, CALL-12)\
+> **High — E2: Failure disguised as empty result** (`find_customer`, CALL-12)\
 > An invalid customer reference returns an empty list, so the agent cannot tell a bad reference from a valid search with no matches. Return a structured validation error with a stable code and a safe next step.
 
 Each finding names the affected tool, points to compact evidence, explains the impact, and suggests a concrete fix. The report also lists checks that were skipped, so an incomplete review is not mistaken for a pass.
@@ -48,23 +59,25 @@ Each finding names the affected tool, points to compact evidence, explains the i
 ## How it works
 
 1. **You identify a non-production server.** Provide a `dev`, `test`, or `staging` environment and, if you have them, the tasks you want reviewed.
-2. **The skill inspects the agent-facing contract.** It reviews tool names, descriptions, schemas, annotations, overlaps, and result boundaries against mcp-sauna’s written rules.
+2. **The skill inspects the agent-facing contract.** It reviews tool names, descriptions, schemas, annotations, overlaps, and result boundaries against [AX Rules v1](https://spektiv.io/tools/rules). When it can, it runs ax-lint first and checks each of its findings.
 3. **It runs bounded, safe probes.** It uses your confirmed tasks, respects call and response limits, and never calls destructive tools. Write probes are off unless explicitly enabled and individually confirmed.
-4. **You get a scorecard and prioritized fixes.** A bundled grader applies the same severity rules every time. The skill recommends changes; it does not edit your server.
+4. **You get findings and prioritized fixes.** A bundled script applies the same rules every time. The skill recommends changes; it does not edit your server.
 
-The model judges findings from the definitions and observed evidence. The local grader handles the arithmetic. Checks that could not be run safely are marked **incomplete**, not counted as passes.
+The model judges findings from the definitions and observed evidence. A local script turns them into the summary. Checks that could not be run safely are marked **incomplete**, not counted as passes.
 
 ## What you get
 
 The agent saves three files in its workspace:
 
-- **`report.md`** — the human-readable scorecard, findings, evidence references, task outcomes, and skipped probes;
+- **`report.md`** — the human-readable summary, findings, evidence references, task outcomes, and skipped probes;
 - **`results.json`** — the same review in machine-readable form, useful for comparing runs or building your own reporting;
 - **`run.json`** — a sanitized input record containing tool and field names, counts, outcomes, and estimates, not raw arguments or result values.
 
-The scorecard covers five areas: **Tool design, Context cost, Responses, Errors, and Safety.** Findings have stable rule IDs and severity levels, so you can see what matters most and compare future runs. If a check cannot safely run, the overall result stays **incomplete** until the relevant coverage is available.
+The report opens with a severity summary and coverage, for example **Fix before production · coverage incomplete**. The summary names the most severe finding: *Do not ship* (Critical), *Fix before production* (High), *Fix soon* (Medium), *Polish* (Low), or *No findings in scope*. Findings are grouped in five areas: **Tool design, Context cost, Responses, Errors, and Safety.** Each has a stable rule ID and a fixed severity, so you can see what matters most and compare future runs. If a check cannot safely run, coverage stays **incomplete**, and an incomplete review never reads as a pass.
 
-See the [sample report](examples/report.example.md) for the full format. The stable checks are published as the versioned [mcp-sauna rules v1 standard](standards/mcp-sauna-rules-v1.md).
+There is no grade and no score. A finding is a claim about the interface; it does not measure whether agents finish tasks. Task outcomes from the rehearsal are listed as counts. To measure task success, you need evals.
+
+See the [sample report](examples/report.example.md) for the full format. The rules are [AX Rules v1](https://spektiv.io/tools/rules) (copy in [standards/ax-rules-v1.md](standards/ax-rules-v1.md)). The earlier [mcp-sauna rules v1](standards/mcp-sauna-rules-v1.md) stay available as the historical v1.
 
 ## Try it
 
@@ -77,7 +90,7 @@ See the [sample report](examples/report.example.md) for the full format. The sta
 
 If you provide a task file, mcp-sauna uses those tasks. Otherwise, it drafts realistic tasks from the tool list and asks you to confirm them before behavioral probes. It then saves the report files in the agent’s workspace.
 
-For a manual install, copy `SKILL.md`, `references/`, `standards/`, `scripts/`, and `examples/` into the host’s `mcp-sauna` skills folder. Keep them together so the skill can load its rules, report format, and grader. The agent runs the bundled grader automatically when Python 3.10+ is available; otherwise it applies the same grading formula itself. There is no hosted mcp-sauna service.
+For a manual install, copy `SKILL.md`, `references/`, `standards/`, `scripts/`, and `examples/` into the host’s `mcp-sauna` skills folder. Keep them together so the skill can load its rules, report format, and summary script. The agent runs the bundled summary script automatically when Python 3.10+ is available; otherwise it applies the same rules itself. There is no hosted mcp-sauna service.
 
 ## Safety and limits
 
@@ -89,7 +102,7 @@ For a manual install, copy `SKILL.md`, `references/`, `standards/`, `scripts/`, 
 
 ## Release status
 
-**mcp-sauna v1.0.0 is a stable release.** The rules standard is versioned independently as [mcp-sauna rules v1](standards/mcp-sauna-rules-v1.md). Recorded host validation is from v0.1: Codex and Claude Code passed the reference checks, while GitHub Copilot was not tested. v1.0.0 has not had a fresh cross-host evaluation, so exact host parity is unverified. See the [historical evaluation matrix](eval/agent-matrix-v0.1.json), [sanitized reports](eval/artifacts/), and the [project site](https://prspktvs.github.io/mcp-sauna/).
+**mcp-sauna v2.0.0 is a stable release.** It applies [AX Rules v1](https://spektiv.io/tools/rules), versioned independently of the skill. Version 2.0 drops the A–F grades; see the [changelog](CHANGELOG.md). Recorded host validation is from v0.1: Codex and Claude Code passed the reference checks, while GitHub Copilot was not tested. v1.0.0 and v2.0.0 have not had a fresh cross-host evaluation, so exact host parity is unverified. See the [historical evaluation matrix](eval/agent-matrix-v0.1.json), [sanitized reports](eval/artifacts/), and the [project site](https://prspktvs.github.io/mcp-sauna/).
 
 For project development, reference-server evaluation, and release validation, see [CONTRIBUTING.md](CONTRIBUTING.md). Maintainer scripts and multi-agent checks are documented there.
 

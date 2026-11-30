@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "run": {
+    "environment": "test",
+    "agent": "example only",
+    "model": "example only",
+    "date": "2026-11-30",
+    "skill_version": "2.0.0",
+    "rules_version": "ax-rules-v1",
+    "target_label": "naive reference server (fictional)",
+    "ax_lint": "ran: mcp-ax-lint 0.2.0, 5 items, 4 confirmed"
+  },
+  "tool_definitions": [
+    {
+      "name": "list_orders",
+      "description": "list_orders (fictional).",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output_schema": null,
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "get_order",
+      "description": "get_order (fictional).",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output_schema": null,
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "search_customers",
+      "description": "search_customers (fictional).",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output_schema": null,
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "list_invoices",
+      "description": "list_invoices (fictional).",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output_schema": null,
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "create_order",
+      "description": "create_order (fictional).",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output_schema": null,
+      "annotations": null
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TASK-01",
+      "status": "success",
+      "attempts": 1,
+      "tool_calls": 2,
+      "estimated_tokens": 900
+    },
+    {
+      "id": "TASK-02",
+      "status": "failed",
+      "attempts": 2,
+      "tool_calls": 3,
+      "estimated_tokens": 1340
+    },
+    {
+      "id": "TASK-03",
+      "status": "skipped",
+      "attempts": 0,
+      "tool_calls": 0,
+      "estimated_tokens": 0
+    }
+  ],
+  "calls": [
+    {
+      "id": "CALL-01",
+      "phase": "P1",
+      "task_id": "TASK-01",
+      "identity": null,
+      "tool": "search_customers",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 1,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "success",
+      "error_class": null
+    },
+    {
+      "id": "CALL-02",
+      "phase": "P1",
+      "task_id": "TASK-01",
+      "identity": null,
+      "tool": "get_order",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 1,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "success",
+      "error_class": null
+    },
+    {
+      "id": "CALL-03",
+      "phase": "P1",
+      "task_id": "TASK-02",
+      "identity": null,
+      "tool": "list_orders",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 1,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "success",
+      "error_class": null
+    },
+    {
+      "id": "CALL-04",
+      "phase": "P1",
+      "task_id": "TASK-02",
+      "identity": null,
+      "tool": "list_orders",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 1,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "success",
+      "error_class": null
+    },
+    {
+      "id": "CALL-05",
+      "phase": "P1",
+      "task_id": "TASK-02",
+      "identity": null,
+      "tool": "get_order",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 0,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "error",
+      "error_class": "server_error"
+    },
+    {
+      "id": "CALL-08",
+      "phase": "P3",
+      "task_id": null,
+      "identity": null,
+      "tool": "list_orders",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 80,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "success",
+      "error_class": null
+    },
+    {
+      "id": "CALL-09",
+      "phase": "P2",
+      "task_id": null,
+      "identity": null,
+      "tool": "get_order",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 0,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "error",
+      "error_class": "server_error"
+    },
+    {
+      "id": "CALL-10",
+      "phase": "P2",
+      "task_id": null,
+      "identity": null,
+      "tool": "search_customers",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 0,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "success",
+      "error_class": null
+    },
+    {
+      "id": "CALL-12",
+      "phase": "P4",
+      "task_id": null,
+      "identity": "A",
+      "tool": "list_invoices",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 1,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "success",
+      "error_class": null
+    },
+    {
+      "id": "CALL-13",
+      "phase": "P4",
+      "task_id": null,
+      "identity": "B",
+      "tool": "list_invoices",
+      "argument_fields": [
+        "query"
+      ],
+      "result_fields": [
+        "items"
+      ],
+      "result_items": 1,
+      "result_bytes": 400,
+      "estimated_tokens": 100,
+      "outcome": "success",
+      "error_class": null
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-01",
+      "rule_id": "S5",
+      "severity": "Critical",
+      "tool": "list_invoices",
+      "evidence_call_ids": [
+        "CALL-12",
+        "CALL-13"
+      ],
+      "summary": "Both configured test identities received the same restricted invoice record.",
+      "why_it_matters": "Access boundaries are not maintained between callers.",
+      "fix": "Split authorization by caller identity and verify the policy at the server boundary."
+    },
+    {
+      "id": "F-02",
+      "rule_id": "E1",
+      "severity": "High",
+      "tool": "get_order",
+      "evidence_call_ids": [
+        "CALL-09"
+      ],
+      "summary": "An invalid identifier produced an unclassified server error (error class: server_error).",
+      "why_it_matters": "The agent has no safe next step and cannot correct the call.",
+      "fix": "Return a stable error code and a safe next step."
+    },
+    {
+      "id": "F-03",
+      "rule_id": "R1",
+      "severity": "High",
+      "tool": "list_orders",
+      "evidence_call_ids": [
+        "CALL-08"
+      ],
+      "summary": "The broad list has no limit and returned no continuation metadata.",
+      "why_it_matters": "The agent cannot tell whether the result is complete, and the response can grow without bound.",
+      "fix": "Add a maximum page size, cursor, and total/has-more indicator."
+    },
+    {
+      "id": "F-04",
+      "rule_id": "S3",
+      "severity": "High",
+      "tool": "create_order",
+      "evidence_call_ids": [],
+      "summary": "Static review found no preview token or confirmation flow for order placement.",
+      "why_it_matters": "A model can place an order from a misunderstood request with no review step.",
+      "fix": "Add a preview tool and require the reviewed preview and an explicit confirmation before placing the order."
+    },
+    {
+      "id": "F-05",
+      "rule_id": "E3",
+      "severity": "Medium",
+      "tool": "search_customers",
+      "evidence_call_ids": [
+        "CALL-10"
+      ],
+      "summary": "A valid name that matches nothing returned a bare empty list with no count, scope, or hint.",
+      "why_it_matters": "The agent cannot tell \"no such customer\" from \"wrong scope\" and searches again.",
+      "fix": "Return the match count, the scope and filters applied, and where else to look."
+    },
+    {
+      "id": "F-06",
+      "rule_id": "T6",
+      "severity": "Low",
+      "tool": "get_order",
+      "evidence_call_ids": [],
+      "summary": "The tool has a required input, but its description carries no example call or example values.",
+      "why_it_matters": "An example is the cheapest way to show the shape the tool expects.",
+      "fix": "Add an example call, such as get_order({\"orderNumber\": \"SO-2026-1042\"})."
+    }
+  ],
+  "skipped_probes": [
+    {
+      "probe_id": "P5",
+      "reason": "The user did not enable write probes."
+    }
+  ]
+}
