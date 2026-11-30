@@ -4,7 +4,7 @@ This guide is for contributors changing mcp-sauna and maintainers validating a r
 
 ## Local checks
 
-Prerequisites: Node.js 22+ and Python 3.10+. The skill itself has no installation dependencies; Python is only used by the optional local grader and project checks.
+Prerequisites: Node.js 22+ and Python 3.10+. The skill itself has no installation dependencies; Python is only used by the optional local summary script (`scripts/grade.py`) and project checks.
 
 ```sh
 npm ci
@@ -25,19 +25,21 @@ python3 scripts/grade.py --compare results-naive-run1.json results-naive-run2.js
 python3 scripts/grade.py --compare results-good-run1.json results-good-run2.json
 ```
 
-The naive fixture expectations are in `eval/reference-expectations.json`. The good fixture should have no High or Critical findings. These scripts check structured rule IDs and grades; they do not interpret report prose.
+The naive fixture expectations are in `eval/reference-expectations.json`. The good fixture should have no High or Critical findings. These scripts check structured rule IDs, severities, the severity summary, and coverage; they do not interpret report prose. The checker accepts `results.json` from mcp-sauna 2.x (`schema_version: 2`) and 1.x (`schema_version: 1`).
 
 ## Cross-agent release checks
 
 Testing in Claude Code, Codex, and GitHub Copilot verifies skill portability. This is release-maintainer work; an end user does not need to install or run multiple agents. Follow `eval/agent-matrix.md`, keep the shared skill unchanged between hosts, and record untested hosts honestly.
 
-## Manually grade a saved run
+## Manually summarize a saved run
 
-The host agent normally invokes `grade.py` automatically when Python 3.10+ is available. Maintainers can run it directly to inspect or regrade a sanitized `run.json`:
+The host agent normally invokes `grade.py` automatically when Python 3.10+ is available. The file keeps its historical name; it computes a severity summary and coverage, not a grade. Maintainers can run it directly to inspect or re-summarize a sanitized `run.json`:
 
 ```sh
 python3 scripts/grade.py run.json --json-out results.json --markdown-out report.md
 ```
+
+`examples/report.example.md` is generated from `examples/run.example.json`; a test fails if they drift apart.
 
 The script uses only the Python standard library, makes no network calls, and rejects raw argument/result values in call logs.
 

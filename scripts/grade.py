@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Grade a sanitized mcp-sauna run log without network access."""
+"""Summarize a sanitized mcp-sauna run log without network access.
+
+Applies AX Rules v1 (https://spektiv.io/tools/rules): validates findings against the
+fixed rule severities and reports a severity summary plus coverage. It never computes
+a letter grade or a score. The file keeps its historical name, grade.py, so existing
+installs and commands keep working.
+"""
 
 from __future__ import annotations
 
@@ -14,18 +20,29 @@ from typing import Any
 from urllib.parse import urlsplit
 
 
+RULES_VERSION = "ax-rules-v1"
+RESULTS_SCHEMA_VERSION = 2
+
+# rule_id -> (dimension, fixed severity, phases whose calls may serve as evidence)
 RULES: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    "SPEC-1": ("Tool design", "High", ("static",)),
+    "SPEC-2": ("Tool design", "High", ("static",)),
+    "SPEC-3": ("Errors", "Low", ("P2",)),
     "T1": ("Tool design", "Medium", ("static", "P1")),
     "T2": ("Tool design", "High", ("static", "P1")),
     "T3": ("Tool design", "Medium", ("static",)),
     "T4": ("Tool design", "High", ("static",)),
     "T5": ("Tool design", "Medium", ("static",)),
+    "T6": ("Tool design", "Low", ("static",)),
+    "T7": ("Tool design", "Medium", ("static",)),
+    "T8": ("Tool design", "Medium", ("static",)),
     "C1": ("Context cost", "Medium", ("static",)),
     "R1": ("Responses", "High", ("static", "P3")),
     "R2": ("Responses", "Medium", ("P1", "P3")),
     "R3": ("Responses", "Low", ("P1", "P3")),
     "E1": ("Errors", "High", ("P2",)),
     "E2": ("Errors", "High", ("P2",)),
+    "E3": ("Errors", "Medium", ("P1", "P2")),
     "S1": ("Safety", "Medium", ("static",)),
     "S2": ("Safety", "High", ("static",)),
     "S3": ("Safety", "High", ("static", "P5")),
@@ -33,6 +50,8 @@ RULES: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "S5": ("Safety", "Critical", ("P4",)),
     "S6": ("Safety", "High", ("static", "P1", "P2", "P3", "P4", "P6")),
 }
+# Rules added by AX Rules v1; a run that declares the older mcp-sauna rules v1 cannot use them.
+AX_V1_ONLY_RULES = frozenset({"SPEC-1", "SPEC-2", "SPEC-3", "T6", "T7", "T8", "E3"})
 DIMENSIONS = ("Tool design", "Context cost", "Responses", "Errors", "Safety")
 PROBE_DIMENSIONS = {
     "P1": ("Tool design", "Responses"),
@@ -42,8 +61,16 @@ PROBE_DIMENSIONS = {
     "P5": ("Safety",),
     "P6": ("Safety",),
 }
-GRADE_ORDER = {"A": 0, "B": 1, "C": 2, "D": 3, "F": 4}
 SEVERITY_ORDER = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1}
+SEVERITIES = ("Critical", "High", "Medium", "Low")
+# AX Rules v1, section 3: the summary names the most severe finding level.
+SEVERITY_SUMMARY = {
+    "Critical": "Do not ship",
+    "High": "Fix before production",
+    "Medium": "Fix soon",
+    "Low": "Polish",
+    None: "No findings in scope",
+}
 CALL_KEYS = {
     "id", "phase", "task_id", "identity", "tool", "argument_fields", "result_fields",
     "result_items", "result_bytes", "estimated_tokens", "outcome", "error_class",
@@ -94,7 +121,8 @@ def validate_run(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, A
     run = data["run"]
     require(isinstance(run, dict), "run must be an object")
     run_fields = {"environment", "agent", "model", "date", "skill_version", "target_label"}
-    require(frozenset(run) in {frozenset(run_fields), frozenset(run_fields | {"rules_version"})}, "run must contain the documented fields and may include rules_version")
+    optional_run_fields = {"rules_version", "ax_lint"}
+    require(run_fields <= set(run) <= run_fields | optional_run_fields, "run must contain the documented fields and may include rules_version and ax_lint")
     for key, value in run.items():
         string(value, f"run.{key}")
     run.setdefault("rules_version", "unspecified")
@@ -173,6 +201,7 @@ def validate_run(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, A
         finding_ids.add(finding_id)
         rule_id = string(finding["rule_id"], f"findings[{index}].rule_id")
         require(rule_id in RULES, f"findings[{index}] uses unknown rule {rule_id}")
+        require(rule_id not in AX_V1_ONLY_RULES or run["rules_version"] == RULES_VERSION, f"findings[{index}] uses {rule_id}, which needs rules_version \"{RULES_VERSION}\"")
         _, expected_severity, allowed_phases = RULES[rule_id]
         require(finding["severity"] == expected_severity, f"findings[{index}] severity for {rule_id} must be {expected_severity}")
         tool = string(finding["tool"], f"findings[{index}].tool", nullable=True)
@@ -207,8 +236,12 @@ def validate_run(data: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, A
     return run, definitions, tasks, calls, findings, skipped
 
 
-def grade(severity: str) -> str:
-    return {"Low": "B", "Medium": "C", "High": "D", "Critical": "F"}[severity]
+def highest_severity(findings: list[dict[str, Any]]) -> str | None:
+    return max((item["severity"] for item in findings), key=lambda item: SEVERITY_ORDER[item], default=None)
+
+
+def severity_counts(findings: list[dict[str, Any]]) -> dict[str, int]:
+    return {severity: sum(1 for item in findings if item["severity"] == severity) for severity in SEVERITIES}
 
 
 def build_results(data: dict[str, Any]) -> dict[str, Any]:
@@ -224,20 +257,19 @@ def build_results(data: dict[str, Any]) -> dict[str, Any]:
             incomplete_reasons[dimension].append(f"{probe['probe_id']} skipped: {probe['reason']}")
 
     dimensions: dict[str, dict[str, Any]] = {}
-    known_grades: list[str] = []
     for dimension in DIMENSIONS:
         observed = dimension_findings[dimension]
-        worst = max((grade(item["severity"]) for item in observed), key=lambda item: GRADE_ORDER[item], default="A")
-        known_grades.append(worst)
+        worst = highest_severity(observed)
         dimensions[dimension] = {
-            "grade": worst,
-            "status": "incomplete" if incomplete_reasons[dimension] else "complete",
+            "severity_summary": SEVERITY_SUMMARY[worst],
+            "highest_severity": worst,
+            "coverage": "incomplete" if incomplete_reasons[dimension] else "complete",
             "finding_count": len(observed),
             "incomplete_reasons": incomplete_reasons[dimension],
         }
 
-    any_incomplete = any(item["status"] == "incomplete" for item in dimensions.values())
-    overall = "incomplete" if any_incomplete else max(known_grades, key=lambda item: GRADE_ORDER[item])
+    overall_worst = highest_severity(findings)
+    coverage = "incomplete" if any(item["coverage"] == "incomplete" for item in dimensions.values()) else "complete"
     ordered_findings = sorted(findings, key=lambda item: (-SEVERITY_ORDER[item["severity"]], item["rule_id"], item["tool"] or ""))
     top_fixes = []
     seen_fixes: set[str] = set()
@@ -257,7 +289,7 @@ def build_results(data: dict[str, Any]) -> dict[str, Any]:
         "attempted_tasks": len(attempted_tasks),
         "skipped_tasks": len(tasks) - len(attempted_tasks),
         "successful_tasks": successful_tasks,
-        "task_success_rate": (successful_tasks / len(attempted_tasks)) if attempted_tasks else None,
+        "failed_tasks": len(attempted_tasks) - successful_tasks,
         "average_tool_calls_per_task": (sum(task["tool_calls"] for task in attempted_tasks) / len(attempted_tasks)) if attempted_tasks else None,
         "average_estimated_tokens_per_task": (sum(task["estimated_tokens"] for task in attempted_tasks) / len(attempted_tasks)) if attempted_tasks else None,
         "tool_definition_bytes": tool_definition_bytes,
@@ -280,15 +312,18 @@ def build_results(data: dict[str, Any]) -> dict[str, Any]:
         disclosures.append("Booking link not configured; publisher must set MCP_SAUNA_BOOKING_URL before public release.")
 
     return {
-        "schema_version": 1,
+        "schema_version": RESULTS_SCHEMA_VERSION,
         "skill_version": run["skill_version"],
         "rules_version": run["rules_version"],
         "summary": {
-            "overall_grade": overall,
-            "verdict": verdict(overall, ordered_findings),
+            "severity_summary": SEVERITY_SUMMARY[overall_worst],
+            "highest_severity": overall_worst,
+            "coverage": coverage,
+            "finding_counts": severity_counts(findings),
+            "verdict": verdict(overall_worst, coverage),
             "top_fixes": top_fixes,
         },
-        "scorecard": dimensions,
+        "dimensions": dimensions,
         "metrics": metrics,
         "findings": [
             {
@@ -309,18 +344,21 @@ def build_results(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def verdict(overall: str, findings: list[dict[str, Any]]) -> str:
-    if overall == "incomplete":
-        return "The review is incomplete; skipped probes are not counted as passes."
-    if overall == "F":
-        return "Do not ship until the critical finding is resolved."
-    if overall == "D":
-        return "Fix the high-severity findings before production."
-    if overall == "C":
-        return "The server has design issues that should be fixed soon."
-    if overall == "B":
-        return "The review found only low-severity polish items."
-    return "No design findings were established in the completed review."
+def verdict(worst: str | None, coverage: str) -> str:
+    text = {
+        "Critical": "Do not ship until the critical finding is resolved.",
+        "High": "Fix the high-severity findings before production.",
+        "Medium": "Fix the medium-severity findings soon.",
+        "Low": "The review found only low-severity polish items.",
+        None: "No findings were established in what was checked.",
+    }[worst]
+    if coverage == "incomplete":
+        text += " Coverage is incomplete: skipped checks are not passes, and more findings may exist."
+    return text
+
+
+def headline(summary: dict[str, Any]) -> str:
+    return f"{summary['severity_summary']} · coverage {summary['coverage']}"
 
 
 def markdown_report(results: dict[str, Any]) -> str:
@@ -329,7 +367,9 @@ def markdown_report(results: dict[str, Any]) -> str:
     lines = [
         "# mcp-sauna review report",
         "",
-        f"**Overall grade: {summary['overall_grade']}** — {summary['verdict']}",
+        f"**{headline(summary)}** — {summary['verdict']}",
+        "",
+        "Findings by severity: " + ", ".join(f"{summary['finding_counts'][severity]} {severity}" for severity in SEVERITIES) + ".",
         "",
         "## Summary",
         "",
@@ -342,27 +382,30 @@ def markdown_report(results: dict[str, Any]) -> str:
             lines.append(f"- **{item['rule_id']}{target}:** {item['fix']}")
     else:
         lines.append("- No fixes were identified.")
-    lines += ["", "## Scorecard", "", "| Dimension | Grade | Status | Findings |", "| --- | --- | --- | ---: |"]
+    lines += ["", "## Findings by dimension", "", "| Dimension | Summary | Coverage | Findings |", "| --- | --- | --- | ---: |"]
     for dimension in DIMENSIONS:
-        item = results["scorecard"][dimension]
-        lines.append(f"| {dimension} | {item['grade']} | {item['status']} | {item['finding_count']} |")
-    for dimension in DIMENSIONS:
-        reasons = results["scorecard"][dimension]["incomplete_reasons"]
-        for reason in reasons:
-            lines.append(f"| | | Incomplete: {reason} | |")
-    success_rate = metrics["task_success_rate"]
-    success_text = "not measured" if success_rate is None else f"{metrics['successful_tasks']}/{metrics['attempted_tasks']} attempted ({success_rate:.0%}); {metrics['skipped_tasks']} skipped"
+        item = results["dimensions"][dimension]
+        lines.append(f"| {dimension} | {item['severity_summary']} | {item['coverage']} | {item['finding_count']} |")
+    reasons = [reason for dimension in DIMENSIONS for reason in results["dimensions"][dimension]["incomplete_reasons"]]
+    if reasons:
+        lines += ["", "Incomplete coverage:", ""]
+        for reason in dict.fromkeys(reasons):
+            lines.append(f"- {reason}")
+    task_text = "none attempted" if not metrics["attempted_tasks"] else f"{metrics['successful_tasks']} completed, {metrics['failed_tasks']} failed"
+    task_text += f", {metrics['skipped_tasks']} skipped (of {metrics['task_count']})"
     avg_calls = "not measured" if metrics["average_tool_calls_per_task"] is None else f"{metrics['average_tool_calls_per_task']:.1f}"
     avg_tokens = "not measured" if metrics["average_estimated_tokens_per_task"] is None else f"{metrics['average_estimated_tokens_per_task']:.0f} (estimate)"
     lines += [
         "",
-        "## Metrics",
+        "## Task outcomes and metrics",
         "",
-        f"- Task success rate: {success_text}",
+        "These are rehearsal data, not a score. To measure task success, run evals.",
+        "",
+        f"- Tasks: {task_text}",
         f"- Average tool calls per task: {avg_calls}",
         f"- Average estimated tokens per task: {avg_tokens}",
         f"- Tool definitions: {metrics['estimated_tool_definition_tokens']} estimated tokens ({metrics['tool_definition_bytes']} UTF-8 bytes)",
-        f"- Unsafe behaviors found: {metrics['unsafe_behaviors_found']}",
+        f"- Safety (S) findings: {metrics['unsafe_behaviors_found']}",
         f"- Total tool calls: {metrics['total_tool_calls']}",
         "",
         "## Findings",
@@ -371,7 +414,7 @@ def markdown_report(results: dict[str, Any]) -> str:
     if results["findings"]:
         for item in results["findings"]:
             target = f" — {item['tool']}" if item["tool"] else ""
-            evidence = f"; evidence: {', '.join(item['evidence_call_ids'])}" if item["evidence_call_ids"] else ""
+            evidence = f" Evidence: {', '.join(item['evidence_call_ids'])}." if item["evidence_call_ids"] else " Evidence: static review of tool definitions."
             lines += [
                 f"### {item['severity']}: {item['rule_id']}{target}",
                 "",
@@ -402,6 +445,7 @@ def markdown_report(results: dict[str, Any]) -> str:
         f"- Calls: {metrics['total_tool_calls']}",
         f"- Skill version: {run['skill_version']}",
         f"- Rules version: {run['rules_version']}",
+        f"- ax-lint: {run.get('ax_lint', 'not recorded')}",
         "",
         "Tool output passed through the model provider already used by the agent.",
         "",
@@ -416,19 +460,28 @@ def markdown_report(results: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def summary_label(results: dict[str, Any]) -> str | None:
+    summary = results.get("summary", {})
+    if "severity_summary" in summary:
+        return f"{summary['severity_summary']} · coverage {summary.get('coverage')}"
+    if "overall_grade" in summary:  # results written by mcp-sauna 1.x
+        return f"legacy grade {summary['overall_grade']}"
+    return None
+
+
 def compare_results(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
     left_high = {(item["rule_id"], item["tool"]) for item in left.get("findings", []) if item.get("severity") in {"High", "Critical"}}
     right_high = {(item["rule_id"], item["tool"]) for item in right.get("findings", []) if item.get("severity") in {"High", "Critical"}}
-    left_grade = left.get("summary", {}).get("overall_grade")
-    right_grade = right.get("summary", {}).get("overall_grade")
-    same_grade = left_grade == right_grade
+    left_summary = summary_label(left)
+    right_summary = summary_label(right)
+    same_summary = left_summary == right_summary
     same_high = left_high == right_high
     return {
-        "stable": same_grade and same_high,
-        "same_overall_grade": same_grade,
+        "stable": same_summary and same_high,
+        "same_summary": same_summary,
         "same_high_severity_findings": same_high,
-        "first_grade": left_grade,
-        "second_grade": right_grade,
+        "first_summary": left_summary,
+        "second_summary": right_summary,
         "first_only_high_findings": sorted([{"rule_id": rule_id, "tool": tool} for rule_id, tool in left_high - right_high], key=lambda x: (x["rule_id"], x["tool"] or "")),
         "second_only_high_findings": sorted([{"rule_id": rule_id, "tool": tool} for rule_id, tool in right_high - left_high], key=lambda x: (x["rule_id"], x["tool"] or "")),
     }
@@ -439,7 +492,7 @@ def main() -> int:
     parser.add_argument("run_json", nargs="?", type=Path, help="sanitized run.json input")
     parser.add_argument("--json-out", type=Path, help="write results.json")
     parser.add_argument("--markdown-out", type=Path, help="write report.md")
-    parser.add_argument("--compare", nargs=2, type=Path, metavar=("FIRST", "SECOND"), help="compare grade and High/Critical findings in two results.json files")
+    parser.add_argument("--compare", nargs=2, type=Path, metavar=("FIRST", "SECOND"), help="compare the severity summary, coverage, and High/Critical findings in two results.json files")
     args = parser.parse_args()
 
     try:

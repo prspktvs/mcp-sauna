@@ -1,6 +1,6 @@
 # Cross-agent evaluation record
 
-> Historical v0.1 evaluation only. These runs predate the stable v1.0.0 release and do not establish v1.0.0 host compatibility. The stable release does not claim complete cross-host parity.
+> Historical v0.1 evaluation only. These runs predate the stable v1.0.0 release and do not establish v1.0.0 host compatibility. The stable release does not claim complete cross-host parity. These runs used the A–F grades and mcp-sauna rules v1; mcp-sauna 2.0 replaced grades with a severity summary under AX Rules v1, and the saved artifacts are kept unchanged as a record.
 
 The v0.1 portability criterion requires running the same skill files unchanged in Claude Code, Codex, and GitHub Copilot. Do not infer compatibility from a passing run in only one host.
 

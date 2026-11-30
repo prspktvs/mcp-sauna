@@ -24,6 +24,7 @@ jobs:
         run: |
           mkdir -p site/rules
           cp standards/mcp-sauna-rules-v1.md site/rules/v1.md
+          cp standards/ax-rules-v1.md site/rules/ax-v1.md
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
         with:

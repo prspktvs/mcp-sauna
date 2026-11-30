@@ -1,4 +1,6 @@
-# v0.1 reference evaluation
+# Reference evaluation
+
+This plan was written for v0.1 and still applies under AX Rules v1. The seeded list below is unchanged. The naive fixture was not built to exhibit the rules new in AX Rules v1 (SPEC-1, SPEC-2, SPEC-3, T6, T7, T8, E3), so they are not required findings; a reviewer may still report them when the rule test is met (for example T6 on naive tools with required inputs and no example). On the good fixture, a SPEC-1 or SPEC-2 finding would be a High false positive.
 
 ## Naive server: required seeded findings
 
@@ -39,6 +41,6 @@ The reviewer may report Low or Medium findings when evidence supports them, but 
 
 ## Repeatability and portability
 
-Run the full 20-tool naive review twice in each supported host. The two outputs for a variant must have the same overall grade and same set of High/Critical `(rule_id, tool)` findings. A portability pass requires no changes to the shared skill files for Claude Code, Codex, and GitHub Copilot. Record incomplete host tests as not tested.
+Run the full 20-tool naive review twice in each supported host. The two outputs for a variant must have the same severity summary and coverage, and the same set of High/Critical `(rule_id, tool)` findings. (v0.1 compared the overall grade, which mcp-sauna 2.0 removed.) A portability pass requires no changes to the shared skill files for Claude Code, Codex, and GitHub Copilot. Record incomplete host tests as not tested.
 
 This fixture tests the design review skill. It is not a general MCP conformance or security benchmark.
